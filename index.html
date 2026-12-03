@@ -1,0 +1,1837 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Der Schatten-Kompass im Nebelwald</title>
+  <style>
+    /* =========================================================================
+       16-BIT NEBELWALD DESIGN & LAYOUT
+       Komplett offline, ohne externe Bibliotheken oder Schriften.
+       ========================================================================= */
+    :root {
+      --bg-deep: #09100e;
+      --bg-panel: #121f1b;
+      --bg-panel-alt: #182924;
+      --border-16bit: #3c5c50;
+      --border-highlight: #7bb8a0;
+      --text-main: #eef6f2;
+      --text-muted: #a3bdb2;
+      --accent-gold: #e8ba58;
+      --accent-lantern: #ffcf6e;
+      --success-bg: #163827;
+      --success-border: #48c785;
+      --success-text: #aef5ce;
+      --error-bg: #3b191e;
+      --error-border: #de6872;
+      --error-text: #ffc4c9;
+      --btn-bg: #1c312a;
+      --btn-hover: #27453b;
+      --btn-shadow: #060b09;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg-deep);
+      color: var(--text-main);
+      font-family: "Courier New", Courier, monospace;
+      line-height: 1.45;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      background-image:
+        radial-gradient(circle at 20% 10%, rgba(65, 115, 98, 0.16), transparent 45%),
+        radial-gradient(circle at 85% 25%, rgba(232, 186, 88, 0.08), transparent 42%),
+        linear-gradient(180deg, #09100e 0%, #0d1714 100%);
+      display: flex;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 920px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* 16-bit Rahmen-Stil */
+    .pixel-box {
+      background-color: var(--bg-panel);
+      border: 3px solid var(--border-16bit);
+      border-radius: 10px;
+      box-shadow:
+        inset 0 0 0 2px rgba(255, 255, 255, 0.04),
+        0 6px 0 var(--btn-shadow);
+    }
+
+    /* Kopfzeile mit Schatten-Kompass */
+    .top-bar {
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: clamp(1.1rem, 3vw, 1.5rem);
+      letter-spacing: 0.03em;
+      color: var(--accent-gold);
+      text-shadow: 2px 2px 0 var(--btn-shadow);
+    }
+
+    .title-group p {
+      margin: 2px 0 0;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .compass-badge {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-panel-alt);
+      border: 2px solid var(--border-highlight);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 0.92rem;
+      font-weight: bold;
+    }
+
+    .runs-badge {
+      background: var(--bg-panel-alt);
+      border: 2px solid var(--accent-gold);
+      color: var(--accent-gold);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 0.88rem;
+      font-weight: bold;
+    }
+
+    .compass-svg {
+      width: 30px;
+      height: 30px;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      flex-shrink: 0;
+    }
+
+    .btn-reset {
+      background: #271a1c;
+      color: #f5c6cb;
+      border: 2px solid #82494f;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--btn-shadow);
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+
+    .btn-reset:hover {
+      background: #362225;
+    }
+
+    .btn-reset:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--btn-shadow);
+    }
+
+    /* Spielfeld-Bereich (16-Bit Top-Down Canvas 16x10) */
+    .world-panel {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      position: relative;
+    }
+
+    .world-hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .hud-hint {
+      color: var(--accent-lantern);
+      font-weight: bold;
+    }
+
+    .canvas-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      background: #08110e;
+      border: 3px solid #2b453b;
+      border-radius: 8px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Steuerungsleiste unter dem Spielfeld (für Tablet & Laptop) */
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 2px;
+    }
+
+    .controls-info {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      max-width: 480px;
+    }
+
+    .dpad-container {
+      display: grid;
+      grid-template-columns: repeat(3, 54px);
+      grid-template-rows: repeat(2, 48px);
+      gap: 6px;
+      margin-left: auto;
+    }
+
+    .dpad-btn {
+      background: var(--btn-bg);
+      color: var(--text-main);
+      border: 2px solid var(--border-highlight);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 1.25rem;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--btn-shadow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: manipulation;
+    }
+
+    .dpad-btn:hover {
+      background: var(--btn-hover);
+    }
+
+    .dpad-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--btn-shadow);
+      background: #2f5448;
+    }
+
+    .dpad-up { grid-column: 2; grid-row: 1; }
+    .dpad-left { grid-column: 1; grid-row: 2; }
+    .dpad-down { grid-column: 2; grid-row: 2; }
+    .dpad-right { grid-column: 3; grid-row: 2; }
+
+    /* =========================================================================
+       16-BIT PERGAMENT / DIALOG-OVERLAY FÜR WEGWEISER & ABSCHLUSS
+       ========================================================================= */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 10, 8, 0.82);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 50;
+    }
+
+    .parchment-modal {
+      width: 100%;
+      max-width: 680px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: #1a2621;
+      border: 4px solid var(--accent-gold);
+      border-radius: 12px;
+      box-shadow:
+        inset 0 0 0 3px #2e4239,
+        0 12px 30px rgba(0, 0, 0, 0.75);
+      padding: 18px 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      user-select: text;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 2px solid #2e443b;
+      padding-bottom: 10px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 1.15rem;
+      color: var(--accent-gold);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-close-modal {
+      background: #23362f;
+      color: var(--text-main);
+      border: 2px solid var(--border-highlight);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .btn-close-modal:hover {
+      background: #2f4940;
+    }
+
+    .sample-badge {
+      display: inline-block;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid #385247;
+      border-radius: 6px;
+      padding: 5px 10px;
+    }
+
+    .sentence-parchment {
+      background: #f2e8cf;
+      color: #1f1b16;
+      border: 3px solid #9c7c44;
+      border-radius: 10px;
+      padding: 18px 16px;
+      font-size: clamp(1.18rem, 3.2vw, 1.45rem);
+      font-weight: bold;
+      text-align: center;
+      box-shadow: inset 0 0 12px rgba(130, 98, 46, 0.25);
+    }
+
+    .target-word {
+      font-weight: 900;
+      text-decoration: underline;
+      text-decoration-thickness: 3px;
+      text-underline-offset: 4px;
+      color: #7c1d18;
+      background: rgba(232, 186, 88, 0.48);
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+
+    .choices-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+    }
+
+    .choice-btn {
+      min-height: 54px;
+      padding: 10px 12px;
+      background: var(--btn-bg);
+      color: var(--text-main);
+      border: 2px solid var(--border-highlight);
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 1.05rem;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 4px 0 var(--btn-shadow);
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+
+    .choice-btn:hover:not(:disabled) {
+      background: var(--btn-hover);
+      border-color: var(--accent-gold);
+    }
+
+    .choice-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 var(--btn-shadow);
+    }
+
+    .choice-btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    @keyframes buttonShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+
+    .choice-btn.wrong-flash {
+      background: var(--error-bg);
+      border-color: var(--error-border);
+      color: var(--error-text);
+      animation: buttonShake 0.35s ease;
+      opacity: 1 !important;
+    }
+
+    .choice-btn.correct-flash {
+      background: var(--success-bg);
+      border-color: var(--success-border);
+      color: var(--success-text);
+      opacity: 1 !important;
+    }
+
+    .feedback-box {
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 2px solid #2e443b;
+      background: rgba(255, 255, 255, 0.04);
+      font-size: 0.96rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .feedback-success {
+      background: var(--success-bg);
+      border-color: var(--success-border);
+      color: var(--success-text);
+    }
+
+    .feedback-error {
+      background: var(--error-bg);
+      border-color: var(--error-border);
+      color: var(--error-text);
+    }
+
+    .btn-primary-gold {
+      background: var(--accent-gold);
+      color: #161812;
+      border: 2px solid #ffe49e;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-family: inherit;
+      font-size: 0.96rem;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #5c4311;
+    }
+
+    .btn-primary-gold:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #5c4311;
+    }
+
+    .confirm-box {
+      max-width: 440px;
+      text-align: center;
+    }
+
+    .confirm-actions {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .footer-note {
+      padding: 10px 14px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 600px) {
+      .controls-bar {
+        justify-content: center;
+      }
+      .dpad-container {
+        margin-left: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-container">
+    <!-- Kopfzeile mit Schatten-Kompass -->
+    <header class="pixel-box top-bar">
+      <div class="title-group">
+        <h1>Der Schatten-Kompass im Nebelwald</h1>
+        <p>Löse alle 5 Wegweiser fehlerfrei – bei einem Irrtum schließt sich der Nebel wieder!</p>
+      </div>
+      <div class="status-group">
+        <div class="compass-badge" title="Kompass zeigt zum nächsten ungelösten Wegweiser">
+          <svg class="compass-svg" id="compassSvg" viewBox="0 0 32 32" aria-hidden="true">
+            <circle cx="16" cy="16" r="14" fill="#0d1714" stroke="#e8ba58" stroke-width="2.5" />
+            <circle cx="16" cy="16" r="10" fill="none" stroke="#3c5c50" stroke-width="1" />
+            <polygon points="16,4 19.5,16 16,14 12.5,16" fill="#e8ba58" />
+            <polygon points="16,28 19.5,16 16,18 12.5,16" fill="#6b8f82" />
+            <circle cx="16" cy="16" r="2.2" fill="#eef6f2" />
+          </svg>
+          <span id="compassProgressText">Wegweiser: 0 / 5</span>
+        </div>
+        <div class="runs-badge" id="completedRunsBadge" title="Abgeschlossene Durchgänge auf diesem Gerät">
+          Durchgänge: 0
+        </div>
+        <button type="button" class="btn-reset" id="resetBtn">Neuer Durchgang</button>
+      </div>
+    </header>
+
+    <!-- Top-Down 16-Bit Wald-Spielfeld (16x10 Kacheln) -->
+    <section class="pixel-box world-panel" aria-label="16-Bit Nebelwald Spielfeld">
+      <div class="world-hud">
+        <span id="statusBanner">Laufe zu Wegweiser 1.</span>
+        <span class="hud-hint" id="zoneHint">Fortschritt: 0/5 Wegweiser</span>
+      </div>
+
+      <div class="canvas-wrapper" id="canvasWrapper">
+        <canvas id="forestCanvas"></canvas>
+      </div>
+
+      <div class="controls-bar">
+        <div class="controls-info">
+          <strong>Steuerung:</strong> Nutze <strong>Pfeiltasten / WASD</strong>, tippe direkt auf den <strong>Waldpfad</strong> oder nutze das Steuerkreuz rechts.
+        </div>
+        <div class="dpad-container" role="group" aria-label="Richtungstasten">
+          <button type="button" class="dpad-btn dpad-up" data-dir="up" aria-label="Nach oben">▲</button>
+          <button type="button" class="dpad-btn dpad-left" data-dir="left" aria-label="Nach links">◀</button>
+          <button type="button" class="dpad-btn dpad-down" data-dir="down" aria-label="Nach unten">▼</button>
+          <button type="button" class="dpad-btn dpad-right" data-dir="right" aria-label="Nach rechts">▶</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="pixel-box footer-note">
+      Hinweis: Alle 25 Beispielsätze sind KI-Vorschläge und sollten vor dem Unterrichtseinsatz fachlich geprüft werden. Dein Spielfortschritt wird nur lokal auf diesem Gerät gespeichert.
+    </footer>
+  </main>
+
+  <!-- 16-Bit Pergament-Dialog für Wegweiser-Aufgaben -->
+  <div class="overlay-backdrop hidden" id="taskModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle">
+    <div class="parchment-modal">
+      <div class="modal-header">
+        <h2 class="modal-title" id="taskModalTitle">🪵 Wegweiser 1</h2>
+        <button type="button" class="btn-close-modal" id="closeTaskModalBtn">Zurück zum Wald</button>
+      </div>
+
+      <div>
+        <span class="sample-badge">Bestimme die Wortart des fettgedruckten und unterstrichenen Worts:</span>
+      </div>
+
+      <div class="sentence-parchment" id="sentenceBox"></div>
+
+      <div class="choices-grid" id="choicesGrid" role="group" aria-label="Wortart auswählen">
+        <button type="button" class="choice-btn" data-word-type="Nomen">Nomen</button>
+        <button type="button" class="choice-btn" data-word-type="Verb">Verb</button>
+        <button type="button" class="choice-btn" data-word-type="Adjektiv">Adjektiv</button>
+        <button type="button" class="choice-btn" data-word-type="Konjunktion">Konjunktion</button>
+        <button type="button" class="choice-btn" data-word-type="Präposition">Präposition</button>
+      </div>
+
+      <div class="feedback-box" id="feedbackBox">
+        <span id="feedbackText">Wähle eine der fünf Wortarten aus.</span>
+        <button type="button" class="btn-primary-gold hidden" id="continueForestBtn">Weiter →</button>
+        <button type="button" class="btn-reset hidden" id="restartNowBtn">Neu starten</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Abschluss-Dialog an der Waldlichtung -->
+  <div class="overlay-backdrop hidden" id="victoryModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="victoryModalTitle">
+    <div class="parchment-modal" style="text-align: center;">
+      <div class="modal-header" style="justify-content: center;">
+        <h2 class="modal-title" id="victoryModalTitle">🧭 Die leuchtende Waldlichtung!</h2>
+      </div>
+      <p style="margin: 0; font-size: 1.04rem;">
+        Stark gemacht! Der Schatten-Kompass hat den geheimen Weg freigelegt. Du hast alle fünf Wegweiser fehlerfrei gelöst und den Nebelwald durchquert!
+      </p>
+      <div class="feedback-box feedback-success" style="justify-content: center;" id="victoryStatsBox"></div>
+      <div class="confirm-actions">
+        <button type="button" class="btn-close-modal" id="stayOnClearingBtn">Lichtung anschauen</button>
+        <button type="button" class="btn-primary-gold" id="playAgainBtn">Neuer Durchgang (neue Sätze)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sicherheitsabfrage für "Neuer Durchgang" -->
+  <div class="overlay-backdrop hidden" id="resetConfirmBackdrop" role="dialog" aria-modal="true" aria-labelledby="resetConfirmTitle">
+    <div class="parchment-modal confirm-box">
+      <h2 class="modal-title" id="resetConfirmTitle" style="justify-content: center;">Neuen Durchgang starten?</h2>
+      <p style="margin: 0;">Du startest wieder am Waldeingang mit 5 frisch gemischten Sätzen. Abgeschlossene Durchgänge bleiben gespeichert.</p>
+      <div class="confirm-actions">
+        <button type="button" class="btn-close-modal" id="cancelResetBtn">Abbrechen</button>
+        <button type="button" class="btn-reset" id="confirmResetBtn">Ja, neu starten</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* =======================================================================
+         2. 16-BIT TILEMAP (26 Spalten x 20 Reihen) MIT SACKGASSEN & KAMERA
+         Legende:
+         T  = Dichter Wald (unpassierbar)
+         P  = Stein-/Waldpfad (begehbar)
+         G  = Moosboden / Lichtung (begehbar)
+         L  = Alter umgestürzter Baumstamm am Ende einer Sackgasse (unpassierbar)
+         W  = Irrlicht-Sumpf am Ende einer Sackgasse (begehbar, Sackgasse)
+         1..5 = Wegweiser 1 bis 5 auf dem Hauptpfad
+         B1..B5 = Nebelbarriere hinter dem jeweiligen Wegweiser
+         M  = Goldener Kompass-Monolith auf der Waldlichtung (Ziel)
+         ======================================================================= */
+      const MAP_COLS = 26;
+      const MAP_ROWS = 20;
+      const VIEW_COLS = 16;
+      const VIEW_ROWS = 10;
+
+      const MAP_LAYOUT = [
+        ["T","T","T","T","T","T","T","T","T","T","T","T","T","T","T","T","T","T","T","T","T","T","T","T","T","T"],
+        ["T","P","P","P","P","P","T","T","P","P","P","P","1","B1","P","P","P","T","T","W","P","P","P","T","T","T"],
+        ["T","G","T","T","T","P","T","T","P","T","T","T","T","T","T","T","P","T","T","T","T","T","P","T","T","T"],
+        ["T","G","T","P","P","P","P","P","P","T","P","P","P","L","T","T","P","P","P","P","P","P","P","T","T","T"],
+        ["T","T","T","P","T","T","T","T","T","T","P","T","T","T","T","T","P","T","T","T","T","T","T","T","T","T"],
+        ["T","L","P","P","T","T","P","P","P","P","P","T","P","P","P","P","2","B2","P","P","P","T","T","T","T","T"],
+        ["T","T","T","T","T","T","P","T","T","T","T","T","P","T","T","T","T","T","T","T","P","P","P","W","T","T"],
+        ["T","T","P","P","P","P","P","T","P","P","P","P","P","T","P","P","P","P","P","T","P","T","T","T","T","T"],
+        ["T","T","P","T","T","T","T","T","P","T","T","T","T","T","P","T","T","T","P","P","P","T","T","T","T","T"],
+        ["T","T","P","P","P","3","B3","P","P","T","L","P","P","P","P","T","T","T","T","T","T","T","T","T","T","T"],
+        ["T","T","T","T","T","T","T","T","T","T","T","T","T","T","P","P","P","P","P","P","T","T","T","T","T","T"],
+        ["T","P","P","P","P","P","P","P","P","P","P","P","T","T","T","T","T","T","T","P","T","T","T","T","T","T"],
+        ["T","P","T","T","T","T","T","T","T","T","T","P","P","P","4","B4","P","P","P","P","P","P","L","T","T","T"],
+        ["T","P","T","T","W","P","P","P","T","T","T","T","T","T","T","T","P","T","T","T","T","T","T","T","T","T"],
+        ["T","P","P","P","T","T","T","P","P","P","P","P","P","T","T","T","P","P","P","P","5","B5","P","G","G","T"],
+        ["T","T","T","T","T","T","T","T","T","T","T","T","P","T","T","T","T","T","T","T","T","T","P","G","M","T"],
+        ["T","T","P","P","P","P","P","P","P","P","P","P","P","T","T","P","P","P","P","P","P","P","P","G","G","T"],
+        ["T","T","P","T","T","T","T","T","T","T","T","T","T","T","T","P","T","T","T","T","T","T","T","T","T","T"],
+        ["T","T","L","T","T","T","T","T","T","T","T","T","T","T","T","W","T","T","T","T","T","T","T","T","T","T"],
+        ["T","T","T","T","T","T","T","T","T","T","T","T","T","T","T","T","T","T","T","T","T","T","T","T","T","T"]
+      ];
+
+      const SIGN_COORDS = {
+        1: { x: 12, y: 1, fogX: 13, fogY: 1 },
+        2: { x: 16, y: 5, fogX: 17, fogY: 5 },
+        3: { x: 5, y: 9, fogX: 6, fogY: 9 },
+        4: { x: 14, y: 12, fogX: 15, fogY: 12 },
+        5: { x: 20, y: 14, fogX: 21, fogY: 14 }
+      };
+
+      const GOAL_COORD = { x: 24, y: 15 };
+      const STORAGE_KEY = "schatten_kompass_v4";
+
+      /* =======================================================================
+         1. SATZPOOL (25 KLARE BEISPIELSÄTZE – JE 5 PRO WORTART)
+         Hinweis: Eigene Vorschläge der KI – vor Unterrichtseinsatz fachlich prüfen!
+         ======================================================================= */
+      const SENTENCE_POOL = [
+        // --- 5x Nomen ---
+        {
+          id: "n1",
+          before: "Im Keller knarrt leise eine ",
+          target: "Tür",
+          after: ".",
+          correct: "Nomen",
+          hint: "Tipp: Man kann „die“ davor setzen und das Wort wird großgeschrieben."
+        },
+        {
+          id: "n2",
+          before: "Der alte ",
+          target: "Schlüssel",
+          after: " liegt auf dem Holztisch.",
+          correct: "Nomen",
+          hint: "Tipp: Es bezeichnet einen Gegenstand und hat den Begleiter „der“."
+        },
+        {
+          id: "n3",
+          before: "Am Himmel leuchtet ein heller ",
+          target: "Stern",
+          after: ".",
+          correct: "Nomen",
+          hint: "Tipp: Es benennt etwas Sichtbares und wird großgeschrieben."
+        },
+        {
+          id: "n4",
+          before: "Im Rucksack steckt eine kleine ",
+          target: "Taschenlampe",
+          after: ".",
+          correct: "Nomen",
+          hint: "Tipp: Das Wort bezeichnet ein Ding („die Taschenlampe“)."
+        },
+        {
+          id: "n5",
+          before: "Hinter dem Haus steht eine große ",
+          target: "Eiche",
+          after: ".",
+          correct: "Nomen",
+          hint: "Tipp: Es benennt einen Baum und wird großgeschrieben."
+        },
+
+        // --- 5x Verb ---
+        {
+          id: "v1",
+          before: "Der mutige Junge ",
+          target: "öffnet",
+          after: " das kleine Kästchen.",
+          correct: "Verb",
+          hint: "Tipp: Das Wort beschreibt, was der Junge tut."
+        },
+        {
+          id: "v2",
+          before: "Die Eule ",
+          target: "fliegt",
+          after: " lautlos über den dunklen Wald.",
+          correct: "Verb",
+          hint: "Tipp: Das Wort zeigt an, was die Eule macht."
+        },
+        {
+          id: "v3",
+          before: "Wir ",
+          target: "suchen",
+          after: " den richtigen Weg durch den Nebel.",
+          correct: "Verb",
+          hint: "Tipp: Das Wort beschreibt unsere Handlung im Satz."
+        },
+        {
+          id: "v4",
+          before: "Der Hund ",
+          target: "rennt",
+          after: " schnell über die nasse Wiese.",
+          correct: "Verb",
+          hint: "Tipp: Das Wort drückt aus, was der Hund tut."
+        },
+        {
+          id: "v5",
+          before: "Im Ofen ",
+          target: "knistert",
+          after: " ein warmes Feuer.",
+          correct: "Verb",
+          hint: "Tipp: Das Wort beschreibt, was im Ofen passiert."
+        },
+
+        // --- 5x Adjektiv ---
+        {
+          id: "a1",
+          before: "Draußen weht ein ",
+          target: "kalter",
+          after: " Wind.",
+          correct: "Adjektiv",
+          hint: "Tipp: Wie ist der Wind? Das Wort beschreibt das Nomen genauer."
+        },
+        {
+          id: "a2",
+          before: "Auf dem Stein sitzt eine ",
+          target: "kleine",
+          after: " Eidechse.",
+          correct: "Adjektiv",
+          hint: "Tipp: Wie ist die Eidechse? Das Wort beschreibt ihre Eigenschaft."
+        },
+        {
+          id: "a3",
+          before: "Der Wanderer trägt einen ",
+          target: "schweren",
+          after: " Rucksack.",
+          correct: "Adjektiv",
+          hint: "Tipp: Wie ist der Rucksack? Das Wort beschreibt das Nomen näher."
+        },
+        {
+          id: "a4",
+          before: "Im Teich schwimmt ein ",
+          target: "weißer",
+          after: " Schwan.",
+          correct: "Adjektiv",
+          hint: "Tipp: Wie sieht der Schwan aus? Das Wort beschreibt eine Eigenschaft."
+        },
+        {
+          id: "a5",
+          before: "Wir folgen einem ",
+          target: "schmalen",
+          after: " Pfad in den Wald.",
+          correct: "Adjektiv",
+          hint: "Tipp: Wie ist der Pfad? Das Wort beschreibt das Nomen genauer."
+        },
+
+        // --- 5x Konjunktion ---
+        {
+          id: "k1",
+          before: "Wir gehen hinein, ",
+          target: "weil",
+          after: " es draußen dunkel wird.",
+          correct: "Konjunktion",
+          hint: "Tipp: Das Wort verbindet zwei Teilsätze miteinander."
+        },
+        {
+          id: "k2",
+          before: "Ich nehme eine Jacke mit, ",
+          target: "denn",
+          after: " es ist kalt.",
+          correct: "Konjunktion",
+          hint: "Tipp: Das Bindewort verknüpft die beiden Sätze."
+        },
+        {
+          id: "k3",
+          before: "Wir warten hier, ",
+          target: "bis",
+          after: " der Regen aufhört.",
+          correct: "Konjunktion",
+          hint: "Tipp: Das Wort leitet einen Nebensatz ein und verbindet beide Satzteile."
+        },
+        {
+          id: "k4",
+          before: "Sie schaut auf die Karte, ",
+          target: "obwohl",
+          after: " es schon dämmert.",
+          correct: "Konjunktion",
+          hint: "Tipp: Das Wort verbindet Haupt- und Nebensatz miteinander."
+        },
+        {
+          id: "k5",
+          before: "Er öffnet das Fenster, ",
+          target: "damit",
+          after: " frische Luft hereinkommt.",
+          correct: "Konjunktion",
+          hint: "Tipp: Das Bindewort verknüpft beide Teilsätze."
+        },
+
+        // --- 5x Präposition ---
+        {
+          id: "p1",
+          before: "Der alte Schlüssel liegt ",
+          target: "unter",
+          after: " dem Tisch.",
+          correct: "Präposition",
+          hint: "Tipp: Das Wort steht vor „dem Tisch“ und zeigt an, wo der Schlüssel liegt."
+        },
+        {
+          id: "p2",
+          before: "Die Katze springt leise ",
+          target: "auf",
+          after: " das Dach.",
+          correct: "Präposition",
+          hint: "Tipp: Das Verhältniswort steht vor „das Dach“ und zeigt die Richtung an."
+        },
+        {
+          id: "p3",
+          before: "Wir laufen gemeinsam ",
+          target: "durch",
+          after: " den dichten Nebel.",
+          correct: "Präposition",
+          hint: "Tipp: Das Wort steht vor „den dichten Nebel“ und beschreibt den Weg."
+        },
+        {
+          id: "p4",
+          before: "Das Fahrrad lehnt ",
+          target: "neben",
+          after: " der alten Mauer.",
+          correct: "Präposition",
+          hint: "Tipp: Das Verhältniswort zeigt, wo das Fahrrad steht."
+        },
+        {
+          id: "p5",
+          before: "Der Weg führt direkt ",
+          target: "über",
+          after: " eine kleine Holzbrücke.",
+          correct: "Präposition",
+          hint: "Tipp: Das Wort steht vor „eine kleine Holzbrücke“ und gibt den Ort an."
+        }
+      ];
+
+      /* =======================================================================
+         3. ZUFÄLLIGE SATZAUSWAHL & SPIELZUSTAND
+         ======================================================================= */
+      function shuffleArray(list) {
+        const arr = list.slice();
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const temp = arr[i];
+          arr[i] = arr[j];
+          arr[j] = temp;
+        }
+        return arr;
+      }
+
+      // Wählt pro Durchgang 1 zufälligen Satz aus jeder der 5 Wortarten und mischt die Reihenfolge
+      function generateRunTasks() {
+        const categories = ["Nomen", "Verb", "Adjektiv", "Konjunktion", "Präposition"];
+        const selected = [];
+
+        categories.forEach((cat) => {
+          const matching = SENTENCE_POOL.filter((item) => item.correct === cat);
+          const randomIndex = Math.floor(Math.random() * matching.length);
+          selected.push(matching[randomIndex]);
+        });
+
+        const shuffled = shuffleArray(selected);
+        return shuffled.map((item, idx) => ({
+          signId: idx + 1,
+          poolId: item.id,
+          before: item.before,
+          target: item.target,
+          after: item.after,
+          correct: item.correct,
+          hint: item.hint
+        }));
+      }
+
+      function createFreshRunState(keepCompletedRuns) {
+        return {
+          playerX: 1,
+          playerY: 1,
+          facing: "right",
+          signposts: {
+            1: false,
+            2: false,
+            3: false,
+            4: false,
+            5: false
+          },
+          runTasks: generateRunTasks(),
+          completedRuns: typeof keepCompletedRuns === "number" ? keepCompletedRuns : 0,
+          runCountedAsVictory: false
+        };
+      }
+
+      let state = loadState();
+      let activeTaskId = null;
+      let transitionTimer = null;
+      let isWrongStateLocked = false;
+      let walkQueue = [];
+      let lastMoveTime = 0;
+      let stepFrame = 0;
+      let animTick = 0;
+      let fogClearEffects = [];
+      let suppressedSignId = null;
+
+      // Sanfte Kamera-Position in Kacheln (oben links des 16x10-Sichtfensters)
+      let camX = 0;
+      let camY = 0;
+
+      function getTargetCamera() {
+        const maxCamX = Math.max(0, MAP_COLS - VIEW_COLS);
+        const maxCamY = Math.max(0, MAP_ROWS - VIEW_ROWS);
+        const tx = Math.max(0, Math.min(maxCamX, state.playerX - Math.floor(VIEW_COLS / 2)));
+        const ty = Math.max(0, Math.min(maxCamY, state.playerY - Math.floor(VIEW_ROWS / 2)));
+        return { x: tx, y: ty };
+      }
+
+      function snapCameraToPlayer() {
+        const target = getTargetCamera();
+        camX = target.x;
+        camY = target.y;
+      }
+
+      function isSignSolved(id) {
+        return Boolean(state.signposts && state.signposts[id] === true);
+      }
+
+      function getSolvedCount() {
+        let count = 0;
+        for (let i = 1; i <= 5; i++) {
+          if (isSignSolved(i)) count++;
+        }
+        return count;
+      }
+
+      function loadState() {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createFreshRunState(0);
+          const parsed = JSON.parse(raw);
+          const completedRuns = Number.isInteger(parsed.completedRuns) ? Math.max(0, parsed.completedRuns) : 0;
+          const base = createFreshRunState(completedRuns);
+
+          if (Number.isInteger(parsed.playerX)) {
+            base.playerX = Math.max(1, Math.min(MAP_COLS - 2, parsed.playerX));
+          }
+          if (Number.isInteger(parsed.playerY)) {
+            base.playerY = Math.max(1, Math.min(MAP_ROWS - 2, parsed.playerY));
+          }
+          if (typeof parsed.facing === "string") {
+            base.facing = parsed.facing;
+          }
+          if (parsed.signposts && typeof parsed.signposts === "object") {
+            for (let i = 1; i <= 5; i++) {
+              base.signposts[i] = Boolean(parsed.signposts[i] === true);
+            }
+          }
+          if (Array.isArray(parsed.runTasks) && parsed.runTasks.length === 5) {
+            base.runTasks = parsed.runTasks;
+          }
+          base.runCountedAsVictory = Boolean(parsed.runCountedAsVictory);
+          return base;
+        } catch (err) {
+          return createFreshRunState(0);
+        }
+      }
+
+      function saveState() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          // Fallback falls localStorage blockiert ist
+        }
+      }
+
+      /* =======================================================================
+         4. DOM-REFERENZEN
+         ======================================================================= */
+      const canvas = document.getElementById("forestCanvas");
+      const ctx = canvas.getContext("2d");
+      const compassSvg = document.getElementById("compassSvg");
+      const compassProgressText = document.getElementById("compassProgressText");
+      const completedRunsBadge = document.getElementById("completedRunsBadge");
+      const statusBanner = document.getElementById("statusBanner");
+      const zoneHint = document.getElementById("zoneHint");
+
+      const taskModalBackdrop = document.getElementById("taskModalBackdrop");
+      const taskModalTitle = document.getElementById("taskModalTitle");
+      const sentenceBox = document.getElementById("sentenceBox");
+      const choicesGrid = document.getElementById("choicesGrid");
+      const choiceButtons = Array.from(choicesGrid.querySelectorAll(".choice-btn"));
+      const feedbackBox = document.getElementById("feedbackBox");
+      const feedbackText = document.getElementById("feedbackText");
+      const continueForestBtn = document.getElementById("continueForestBtn");
+      const restartNowBtn = document.getElementById("restartNowBtn");
+      const closeTaskModalBtn = document.getElementById("closeTaskModalBtn");
+
+      const victoryModalBackdrop = document.getElementById("victoryModalBackdrop");
+      const victoryStatsBox = document.getElementById("victoryStatsBox");
+      const stayOnClearingBtn = document.getElementById("stayOnClearingBtn");
+      const playAgainBtn = document.getElementById("playAgainBtn");
+
+      const resetBtn = document.getElementById("resetBtn");
+      const resetConfirmBackdrop = document.getElementById("resetConfirmBackdrop");
+      const cancelResetBtn = document.getElementById("cancelResetBtn");
+      const confirmResetBtn = document.getElementById("confirmResetBtn");
+
+      /* =======================================================================
+         5. KACHEL-PRÜFUNG & BEWEGUNGSLOGIK
+         ======================================================================= */
+      function getTile(x, y) {
+        if (x < 0 || y < 0 || x >= MAP_COLS || y >= MAP_ROWS) return "T";
+        return MAP_LAYOUT[y][x];
+      }
+
+      function isWalkable(x, y) {
+        const tile = getTile(x, y);
+        if (tile === "T" || tile === "L") return false;
+
+        if (["1", "2", "3", "4", "5"].includes(tile)) {
+          return true;
+        }
+
+        if (tile.startsWith("B")) {
+          const reqId = parseInt(tile.slice(1), 10);
+          return isSignSolved(reqId);
+        }
+
+        return true;
+      }
+
+      function isModalOpen() {
+        return (
+          !taskModalBackdrop.classList.contains("hidden") ||
+          !victoryModalBackdrop.classList.contains("hidden") ||
+          !resetConfirmBackdrop.classList.contains("hidden")
+        );
+      }
+
+      function tryMove(dx, dy) {
+        if (isModalOpen()) return false;
+
+        if (dx < 0) state.facing = "left";
+        else if (dx > 0) state.facing = "right";
+        else if (dy < 0) state.facing = "up";
+        else if (dy > 0) state.facing = "down";
+
+        const nx = state.playerX + dx;
+        const ny = state.playerY + dy;
+        const targetTile = getTile(nx, ny);
+
+        if (targetTile === "L") {
+          walkQueue = [];
+          statusBanner.textContent = "Sackgasse! Ein alter Baumstamm versperrt den Weg – kehre um.";
+          return false;
+        }
+
+        if (targetTile.startsWith("B")) {
+          const reqId = parseInt(targetTile.slice(1), 10);
+          if (!isSignSolved(reqId)) {
+            walkQueue = [];
+            statusBanner.textContent = `Dichter Nebel! Löse zuerst Wegweiser ${reqId}.`;
+            const currentTile = getTile(state.playerX, state.playerY);
+            if (currentTile === String(reqId) && !isSignSolved(reqId)) {
+              openSignpostTask(reqId);
+            }
+            return false;
+          }
+        }
+
+        if (!isWalkable(nx, ny)) {
+          walkQueue = [];
+          return false;
+        }
+
+        state.playerX = nx;
+        state.playerY = ny;
+        stepFrame = (stepFrame + 1) % 2;
+        saveState();
+        updateHud();
+
+        if (targetTile === "W") {
+          walkQueue = [];
+          statusBanner.textContent = "Sackgasse! Nur geheimnisvolle Irrlichter schweben hier – suche eine andere Abzweigung.";
+        }
+
+        if (suppressedSignId !== null && targetTile !== String(suppressedSignId)) {
+          suppressedSignId = null;
+        }
+
+        if (["1", "2", "3", "4", "5"].includes(targetTile)) {
+          const signId = parseInt(targetTile, 10);
+          if (!isSignSolved(signId) && suppressedSignId !== signId) {
+            walkQueue = [];
+            openSignpostTask(signId);
+            return true;
+          }
+        }
+
+        if (targetTile === "M") {
+          walkQueue = [];
+          openVictoryModal();
+        }
+
+        return true;
+      }
+
+      function findPathTo(goalX, goalY) {
+        if (!isWalkable(goalX, goalY)) {
+          return [];
+        }
+
+        if (goalX === state.playerX && goalY === state.playerY) {
+          const hereTile = getTile(goalX, goalY);
+          if (["1", "2", "3", "4", "5"].includes(hereTile)) {
+            const signId = parseInt(hereTile, 10);
+            if (!isSignSolved(signId)) {
+              suppressedSignId = null;
+              openSignpostTask(signId);
+            }
+          }
+          return [];
+        }
+
+        const queue = [{ x: state.playerX, y: state.playerY, path: [] }];
+        const visited = new Set([`${state.playerX},${state.playerY}`]);
+
+        while (queue.length > 0) {
+          const curr = queue.shift();
+          if (curr.x === goalX && curr.y === goalY) {
+            return curr.path;
+          }
+
+          const dirs = [
+            { dx: 1, dy: 0 },
+            { dx: -1, dy: 0 },
+            { dx: 0, dy: 1 },
+            { dx: 0, dy: -1 }
+          ];
+
+          for (const d of dirs) {
+            const nx = curr.x + d.dx;
+            const ny = curr.y + d.dy;
+            const key = `${nx},${ny}`;
+            if (!visited.has(key) && isWalkable(nx, ny)) {
+              visited.add(key);
+              queue.push({
+                x: nx,
+                y: ny,
+                path: [...curr.path, { dx: d.dx, dy: d.dy }]
+              });
+            }
+          }
+        }
+
+        return [];
+      }
+
+      /* =======================================================================
+         6. WEGWEISER-DIALOG, WORTARTEN-PRÜFUNG & NEUSTART BEI FEHLER
+         ======================================================================= */
+      function clearTransitionTimer() {
+        if (transitionTimer !== null) {
+          window.clearTimeout(transitionTimer);
+          transitionTimer = null;
+        }
+      }
+
+      function openSignpostTask(signId) {
+        if (isSignSolved(signId)) return;
+        if (activeTaskId === signId && !taskModalBackdrop.classList.contains("hidden")) return;
+
+        const task = state.runTasks.find((t) => t.signId === signId);
+        if (!task) return;
+
+        clearTransitionTimer();
+        isWrongStateLocked = false;
+        activeTaskId = signId;
+
+        taskModalTitle.textContent = `🪵 Wegweiser ${signId} von 5`;
+
+        sentenceBox.innerHTML = "";
+        const beforeSpan = document.createElement("span");
+        beforeSpan.textContent = task.before;
+        const targetSpan = document.createElement("span");
+        targetSpan.className = "target-word";
+        targetSpan.textContent = task.target;
+        const afterSpan = document.createElement("span");
+        afterSpan.textContent = task.after;
+
+        sentenceBox.appendChild(beforeSpan);
+        sentenceBox.appendChild(targetSpan);
+        sentenceBox.appendChild(afterSpan);
+
+        feedbackBox.classList.remove("feedback-success", "feedback-error");
+        feedbackText.textContent = "Welche Wortart hat das unterstrichene Wort in diesem Satz?";
+        continueForestBtn.classList.add("hidden");
+        restartNowBtn.classList.add("hidden");
+        closeTaskModalBtn.classList.remove("hidden");
+
+        choiceButtons.forEach((btn) => {
+          btn.disabled = false;
+          btn.classList.remove("wrong-flash", "correct-flash");
+        });
+
+        taskModalBackdrop.classList.remove("hidden");
+      }
+
+      function closeTaskModal(manualAbort) {
+        if (isWrongStateLocked) return;
+        clearTransitionTimer();
+        if (manualAbort && activeTaskId !== null && !isSignSolved(activeTaskId)) {
+          suppressedSignId = activeTaskId;
+        }
+        activeTaskId = null;
+        taskModalBackdrop.classList.add("hidden");
+      }
+
+      function handleWordChoice(buttonEl) {
+        if (activeTaskId === null || isWrongStateLocked) return;
+        const task = state.runTasks.find((t) => t.signId === activeTaskId);
+        if (!task) return;
+
+        if (isSignSolved(task.signId)) {
+          closeTaskModal(false);
+          return;
+        }
+
+        const chosen = buttonEl.getAttribute("data-word-type");
+
+        if (chosen === task.correct) {
+          // 1. Wegweiser dauerhaft lösen & speichern
+          state.signposts[task.signId] = true;
+          suppressedSignId = null;
+          saveState();
+          updateHud();
+
+          // 2. Nebel-Lichtung Partikel auslösen
+          const coord = SIGN_COORDS[task.signId];
+          if (coord) {
+            spawnFogClearEffect(coord.x, coord.y);
+            spawnFogClearEffect(coord.fogX, coord.fogY);
+          }
+
+          // 3. Visuelle Rückmeldung
+          choiceButtons.forEach((btn) => {
+            btn.disabled = true;
+            btn.classList.remove("wrong-flash");
+          });
+          buttonEl.classList.add("correct-flash");
+
+          feedbackBox.classList.remove("feedback-error");
+          feedbackBox.classList.add("feedback-success");
+          feedbackText.textContent = "Richtig! Der Nebel lichtet sich.";
+          continueForestBtn.classList.remove("hidden");
+
+          // 4. Nach 0,8 Sekunden automatisch schließen
+          clearTransitionTimer();
+          transitionTimer = window.setTimeout(() => {
+            closeTaskModal(false);
+          }, 800);
+        } else {
+          // Falsche Antwort: Hinweis zeigen & Durchgang komplett neu starten
+          isWrongStateLocked = true;
+
+          choiceButtons.forEach((btn) => {
+            btn.disabled = true;
+          });
+          buttonEl.classList.remove("wrong-flash");
+          void buttonEl.offsetWidth;
+          buttonEl.classList.add("wrong-flash");
+
+          closeTaskModalBtn.classList.add("hidden");
+          continueForestBtn.classList.add("hidden");
+          restartNowBtn.classList.remove("hidden");
+
+          feedbackBox.classList.remove("feedback-success");
+          feedbackBox.classList.add("feedback-error");
+          feedbackText.textContent = `Leider falsch! ${task.hint} Der Nebel schließt sich wieder – du startest neu.`;
+
+          clearTransitionTimer();
+          transitionTimer = window.setTimeout(() => {
+            startNewRun(true);
+          }, 1800);
+        }
+      }
+
+      function spawnFogClearEffect(tileX, tileY) {
+        for (let i = 0; i < 28; i++) {
+          const angle = (Math.PI * 2 * i) / 28;
+          const speed = 0.025 + Math.random() * 0.055;
+          fogClearEffects.push({
+            x: tileX + 0.5,
+            y: tileY + 0.5,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: 1.0
+          });
+        }
+      }
+
+      function openVictoryModal() {
+        if (!state.runCountedAsVictory) {
+          state.completedRuns += 1;
+          state.runCountedAsVictory = true;
+          saveState();
+          updateHud();
+        }
+        victoryStatsBox.textContent = `Alle 5 Wegweiser gelöst! • Abgeschlossene Durchgänge: ${state.completedRuns}`;
+        victoryModalBackdrop.classList.remove("hidden");
+      }
+
+      function updateHud() {
+        const solvedCount = getSolvedCount();
+        compassProgressText.textContent = `Wegweiser: ${solvedCount} / 5`;
+        zoneHint.textContent = `Fortschritt: ${solvedCount}/5 Wegweiser`;
+        completedRunsBadge.textContent = `Durchgänge: ${state.completedRuns}`;
+
+        let targetCoord = GOAL_COORD;
+        let nextSignNum = null;
+        for (let i = 1; i <= 5; i++) {
+          if (!isSignSolved(i)) {
+            targetCoord = SIGN_COORDS[i];
+            nextSignNum = i;
+            break;
+          }
+        }
+
+        const dx = targetCoord.x - state.playerX;
+        const dy = targetCoord.y - state.playerY;
+        const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+        compassSvg.style.transform = `rotate(${Math.round(angleDeg)}deg)`;
+
+        if (nextSignNum !== null) {
+          statusBanner.textContent = `Folge dem Pfad zu Wegweiser ${nextSignNum}.`;
+        } else {
+          statusBanner.textContent = "Alle Nebel sind gelichtet! Laufe zur leuchtenden Waldlichtung!";
+        }
+      }
+
+      function startNewRun(fromMistake) {
+        clearTransitionTimer();
+        isWrongStateLocked = false;
+        walkQueue = [];
+        fogClearEffects = [];
+        suppressedSignId = null;
+        activeTaskId = null;
+
+        const preservedRuns = state.completedRuns;
+        state = createFreshRunState(preservedRuns);
+        snapCameraToPlayer();
+        saveState();
+        updateHud();
+
+        taskModalBackdrop.classList.add("hidden");
+        victoryModalBackdrop.classList.add("hidden");
+        resetConfirmBackdrop.classList.add("hidden");
+
+        if (fromMistake) {
+          statusBanner.textContent = "Neuer Versuch mit frisch gemischten Sätzen! Laufe zu Wegweiser 1.";
+        }
+      }
+
+      /* =======================================================================
+         7. 16-BIT PIXEL-ART RENDERING AUF DEM CANVAS (MIT KAMERA)
+         ======================================================================= */
+      function resizeCanvas() {
+        const wrapper = document.getElementById("canvasWrapper");
+        const rect = wrapper.getBoundingClientRect();
+        canvas.width = VIEW_COLS * 32;
+        canvas.height = VIEW_ROWS * 32;
+        if (rect.width > 0) {
+          drawWorld();
+        }
+      }
+
+      function drawWorld() {
+        const tileSize = 32;
+        ctx.imageSmoothingEnabled = false;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const offsetX = Math.round(camX * tileSize);
+        const offsetY = Math.round(camY * tileSize);
+
+        ctx.save();
+        ctx.translate(-offsetX, -offsetY);
+
+        const startCol = Math.max(0, Math.floor(camX) - 1);
+        const endCol = Math.min(MAP_COLS - 1, Math.ceil(camX + VIEW_COLS) + 1);
+        const startRow = Math.max(0, Math.floor(camY) - 1);
+        const endRow = Math.min(MAP_ROWS - 1, Math.ceil(camY + VIEW_ROWS) + 1);
+
+        for (let y = startRow; y <= endRow; y++) {
+          for (let x = startCol; x <= endCol; x++) {
+            const tile = MAP_LAYOUT[y][x];
+            const px = x * tileSize;
+            const py = y * tileSize;
+
+            const isClearing = x >= 22 && y >= 14 && y <= 16;
+            drawMossGround(px, py, tileSize, x, y, isClearing);
+
+            if (
+              tile === "P" ||
+              tile === "M" ||
+              tile === "L" ||
+              tile === "W" ||
+              ["1", "2", "3", "4", "5"].includes(tile) ||
+              tile.startsWith("B")
+            ) {
+              drawStonePath(px, py, tileSize, x, y);
+            }
+
+            if (tile === "T") {
+              draw16BitTree(px, py, tileSize, x, y);
+            } else if (tile === "L") {
+              drawFallenLog(px, py, tileSize);
+            } else if (tile === "W") {
+              drawDeadEndWisp(px, py, tileSize, x + y);
+            } else if (["1", "2", "3", "4", "5"].includes(tile)) {
+              const id = parseInt(tile, 10);
+              drawSignpost(px, py, tileSize, id, isSignSolved(id));
+            } else if (tile === "M") {
+              drawGoalMonolith(px, py, tileSize);
+            }
+          }
+        }
+
+        drawPlayerRanger(state.playerX * tileSize, state.playerY * tileSize, tileSize);
+        drawFogLayers(tileSize, startCol, endCol, startRow, endRow);
+        drawWispsAndEffects(tileSize);
+
+        ctx.restore();
+      }
+
+      function drawMossGround(px, py, s, gx, gy, isClearing) {
+        if (isClearing) {
+          ctx.fillStyle = (gx + gy) % 2 === 0 ? "#1b3b2d" : "#183327";
+          ctx.fillRect(px, py, s, s);
+          ctx.fillStyle = "#3c7a5c";
+          ctx.fillRect(px + 8, py + 10, 2, 2);
+          ctx.fillRect(px + 20, py + 22, 2, 2);
+          return;
+        }
+
+        ctx.fillStyle = (gx + gy) % 2 === 0 ? "#12241d" : "#10201a";
+        ctx.fillRect(px, py, s, s);
+
+        ctx.fillStyle = "#1b362b";
+        ctx.fillRect(px + 6, py + 8, 2, 2);
+        ctx.fillRect(px + 22, py + 20, 2, 2);
+        ctx.fillStyle = "#224436";
+        ctx.fillRect(px + 14, py + 24, 2, 2);
+      }
+
+      function drawStonePath(px, py, s, gx, gy) {
+        ctx.fillStyle = "#2b2926";
+        ctx.fillRect(px + 2, py + 2, s - 4, s - 4);
+        ctx.fillStyle = "#3a3732";
+        ctx.fillRect(px + 4, py + 4, s - 8, s - 8);
+
+        ctx.fillStyle = "#524e47";
+        if ((gx + gy) % 2 === 0) {
+          ctx.fillRect(px + 6, py + 7, 7, 5);
+          ctx.fillRect(px + 17, py + 18, 8, 6);
+          ctx.fillRect(px + 7, py + 19, 6, 5);
+        } else {
+          ctx.fillRect(px + 16, py + 7, 8, 5);
+          ctx.fillRect(px + 6, py + 17, 7, 6);
+          ctx.fillRect(px + 18, py + 20, 6, 4);
+        }
+      }
+
+      function draw16BitTree(px, py, s, gx, gy) {
+        ctx.fillStyle = "#3a2518";
+        ctx.fillRect(px + 12, py + 20, 8, 10);
+        ctx.fillStyle = "#26170e";
+        ctx.fillRect(px + 16, py + 20, 4, 10);
+
+        const shade = (gx * 3 + gy) % 2 === 0;
+        ctx.fillStyle = shade ? "#0d2b22" : "#0b241c";
+        ctx.fillRect(px + 4, py + 6, 24, 16);
+        ctx.fillStyle = shade ? "#154234" : "#12382c";
+        ctx.fillRect(px + 6, py + 3, 20, 14);
+        ctx.fillStyle = "#1e5947";
+        ctx.fillRect(px + 9, py + 5, 10, 6);
+      }
+
+      function drawFallenLog(px, py, s) {
+        // Alter umgestürzter Baumstamm mit Moos am Ende einer Sackgasse
+        ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+        ctx.fillRect(px + 3, py + 21, 26, 5);
+
+        ctx.fillStyle = "#4d311d";
+        ctx.fillRect(px + 3, py + 11, 26, 11);
+        ctx.fillStyle = "#362012";
+        ctx.fillRect(px + 3, py + 18, 26, 4);
+
+        // Jahresringe an der Schnittfläche
+        ctx.fillStyle = "#a87e51";
+        ctx.fillRect(px + 4, py + 12, 5, 9);
+        ctx.fillStyle = "#6e4b2a";
+        ctx.fillRect(px + 5, py + 14, 3, 5);
+
+        // Moospolster auf dem Stamm
+        ctx.fillStyle = "#2b6e4e";
+        ctx.fillRect(px + 11, py + 10, 8, 4);
+        ctx.fillRect(px + 21, py + 11, 5, 3);
+      }
+
+      function drawDeadEndWisp(px, py, s, seed) {
+        // Schwebende blaue Irrlichter in einer Sackgasse
+        const floatY = Math.sin(animTick * 0.08 + seed) * 3;
+        const floatX = Math.cos(animTick * 0.06 + seed) * 2.5;
+        const cx = px + 16 + floatX;
+        const cy = py + 15 + floatY;
+
+        const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 16);
+        glow.addColorStop(0, "rgba(110, 225, 255, 0.65)");
+        glow.addColorStop(1, "rgba(110, 225, 255, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 16, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#9beeff";
+        ctx.fillRect(Math.round(cx - 3), Math.round(cy - 3), 6, 6);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(Math.round(cx - 1), Math.round(cy - 1), 2, 2);
+      }
+
+      function drawSignpost(px, py, s, id, solved) {
+        ctx.fillStyle = "#4d321c";
+        ctx.fillRect(px + 14, py + 14, 4, 15);
+
+        if (solved) {
+          ctx.fillStyle = "#1e593d";
+          ctx.fillRect(px + 5, py + 5, 22, 13);
+          ctx.strokeStyle = "#6ee7a8";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(px + 6, py + 6, 20, 11);
+
+          ctx.fillStyle = "#fef08a";
+          ctx.font = "bold 11px monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("✓", px + 16, py + 12);
+
+          ctx.fillStyle = "rgba(110, 231, 168, 0.22)";
+          ctx.beginPath();
+          ctx.arc(px + 16, py + 12, 14, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = "#5c2328";
+          ctx.fillRect(px + 5, py + 5, 22, 13);
+          ctx.strokeStyle = "#f26d78";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(px + 6, py + 6, 20, 11);
+
+          ctx.fillStyle = "#fff8e7";
+          ctx.font = "bold 10px monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(String(id), px + 16, py + 12);
+
+          const pulse = 0.28 + 0.16 * Math.sin(animTick * 0.09 + id);
+          ctx.fillStyle = `rgba(242, 109, 120, ${pulse})`;
+          ctx.beginPath();
+          ctx.arc(px + 16, py + 12, 15, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function drawGoalMonolith(px, py, s) {
+        ctx.fillStyle = "#293d38";
+        ctx.fillRect(px + 7, py + 4, 18, 24);
+        ctx.fillStyle = "#43665d";
+        ctx.fillRect(px + 9, py + 6, 14, 20);
+
+        const glow = 0.65 + 0.35 * Math.sin(animTick * 0.09);
+        ctx.fillStyle = `rgba(255, 214, 102, ${glow})`;
+        ctx.fillRect(px + 14, py + 9, 4, 14);
+        ctx.fillRect(px + 11, py + 13, 10, 4);
+      }
+
+      function drawPlayerRanger(px, py, s) {
+        const bob = Math.round(Math.sin(animTick * 0.14) * 1.1);
+        const legShift = stepFrame === 0 ? -1 : 1;
+
+        ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+        ctx.beginPath();
+        ctx.ellipse(px + 16, py + 28, 9, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#3b2618";
+        ctx.fillRect(px + 11, py + 24 + (legShift > 0 ? 0 : -1), 4, 4);
+        ctx.fillRect(px + 17, py + 24 + (legShift < 0 ? 0 : -1), 4, 4);
+
+        ctx.fillStyle = "#2b7a5b";
+        ctx.fillRect(px + 9, py + 13 + bob, 14, 11);
+        ctx.fillStyle = "#e8ba58";
+        ctx.fillRect(px + 9, py + 22 + bob, 14, 2);
+
+        if (state.facing === "up") {
+          ctx.fillStyle = "#23634a";
+          ctx.fillRect(px + 10, py + 5 + bob, 12, 10);
+        } else {
+          ctx.fillStyle = "#f2cfa5";
+          ctx.fillRect(px + 11, py + 7 + bob, 10, 7);
+          ctx.fillStyle = "#23634a";
+          ctx.fillRect(px + 10, py + 4 + bob, 12, 5);
+
+          ctx.fillStyle = "#111614";
+          if (state.facing === "left") {
+            ctx.fillRect(px + 12, py + 10 + bob, 2, 2);
+          } else if (state.facing === "right") {
+            ctx.fillRect(px + 18, py + 10 + bob, 2, 2);
+          } else {
+            ctx.fillRect(px + 13, py + 10 + bob, 2, 2);
+            ctx.fillRect(px + 17, py + 10 + bob, 2, 2);
+          }
+        }
+
+        const lx = state.facing === "left" ? px + 6 : px + 23;
+        const ly = py + 16 + bob;
+        ctx.fillStyle = "#ffcf6e";
+        ctx.fillRect(lx, ly, 3, 4);
+      }
+
+      function drawFogLayers(s, startCol, endCol, startRow, endRow) {
+        const drift = Math.sin(animTick * 0.035) * 3.5;
+
+        for (let y = startRow; y <= endRow; y++) {
+          for (let x = startCol; x <= endCol; x++) {
+            const tile = MAP_LAYOUT[y][x];
+            const px = x * s;
+            const py = y * s;
+
+            if (tile.startsWith("B")) {
+              const reqId = parseInt(tile.slice(1), 10);
+              if (!isSignSolved(reqId)) {
+                ctx.fillStyle = "rgba(130, 166, 178, 0.82)";
+                ctx.fillRect(px, py, s, s);
+                ctx.fillStyle = "rgba(218, 238, 245, 0.68)";
+                ctx.fillRect(px + 3 + drift, py + 5, 19, 8);
+                ctx.fillRect(px + 7 - drift, py + 18, 19, 8);
+              }
+            }
+
+            // Sanfte Nebelschleier in noch nicht freigeschalteten Waldabschnitten
+            let regionLocked = false;
+            if (x >= 14 && y <= 7 && !isSignSolved(1)) regionLocked = true;
+            if ((x >= 18 && y >= 5 && y <= 9 && !isSignSolved(2)) || (x <= 15 && y >= 7 && y <= 10 && !isSignSolved(2))) regionLocked = true;
+            if ((x >= 7 && y >= 9 && y <= 10 && !isSignSolved(3)) || (y >= 11 && !isSignSolved(3))) regionLocked = true;
+            if (x >= 16 && y >= 11 && !isSignSolved(4)) regionLocked = true;
+            if (x >= 22 && y >= 14 && !isSignSolved(5)) regionLocked = true;
+
+            if (regionLocked) {
+              ctx.fillStyle = "rgba(16, 28, 32, 0.56)";
+              ctx.fillRect(px, py, s, s);
+            }
+          }
+        }
+      }
+
+      function drawWispsAndEffects(s) {
+        const wisps = [
+          { bx: 9.5, by: 2.3, phase: 0 },
+          { bx: 15.2, by: 3.4, phase: 1.7 },
+          { bx: 4.5, by: 8.5, phase: 3.1 },
+          { bx: 11.5, by: 11.5, phase: 4.5 },
+          { bx: 19.5, by: 16.2, phase: 2.2 }
+        ];
+
+        wisps.forEach((w) => {
+          const wx = (w.bx + Math.sin(animTick * 0.04 + w.phase) * 0.25) * s;
+          const wy = (w.by + Math.cos(animTick * 0.05 + w.phase) * 0.2) * s;
+          ctx.fillStyle = "rgba(126, 224, 210, 0.65)";
+          ctx.fillRect(wx - 1, wy - 1, 3, 3);
+        });
+
+        for (let i = fogClearEffects.length - 1; i >= 0; i--) {
+          const p = fogClearEffects[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.life -= 0.025;
+          if (p.life <= 0) {
+            fogClearEffects.splice(i, 1);
+            continue;
+          }
+          ctx.fillStyle = `rgba(255, 224, 130, ${p.life})`;
+          ctx.fillRect(p.x * s, p.y * s, 4, 4);
+        }
+      }
+
+      /* =======================================================================
+         8. HAUPTSCHLEIFE & EINGABEN (Tastatur, Touch-Klick auf Canvas, Steuerkreuz)
+         ======================================================================= */
+      function gameLoop(timestamp) {
+        animTick += 1;
+
+        if (walkQueue.length > 0 && timestamp - lastMoveTime > 115) {
+          const nextStep = walkQueue.shift();
+          tryMove(nextStep.dx, nextStep.dy);
+          lastMoveTime = timestamp;
+        }
+
+        // Kamera sanft auf die Spielfigur nachführen
+        const targetCam = getTargetCamera();
+        camX += (targetCam.x - camX) * 0.14;
+        camY += (targetCam.y - camY) * 0.14;
+        if (Math.abs(targetCam.x - camX) < 0.01) camX = targetCam.x;
+        if (Math.abs(targetCam.y - camY) < 0.01) camY = targetCam.y;
+
+        drawWorld();
+        window.requestAnimationFrame(gameLoop);
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (isModalOpen()) {
+          if (e.key === "Escape" && !isWrongStateLocked) {
+            closeTaskModal(true);
+            victoryModalBackdrop.classList.add("hidden");
+            resetConfirmBackdrop.classList.add("hidden");
+          }
+          return;
+        }
+
+        const key = e.key.toLowerCase();
+        let dx = 0;
+        let dy = 0;
+
+        if (key === "arrowup" || key === "w") dy = -1;
+        else if (key === "arrowdown" || key === "s") dy = 1;
+        else if (key === "arrowleft" || key === "a") dx = -1;
+        else if (key === "arrowright" || key === "d") dx = 1;
+        else return;
+
+        e.preventDefault();
+        walkQueue = [];
+        tryMove(dx, dy);
+      });
+
+      canvas.addEventListener("click", (e) => {
+        if (isModalOpen()) return;
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = VIEW_COLS / rect.width;
+        const scaleY = VIEW_ROWS / rect.height;
+        const tileX = Math.floor(camX + (e.clientX - rect.left) * scaleX);
+        const tileY = Math.floor(camY + (e.clientY - rect.top) * scaleY);
+
+        const path = findPathTo(tileX, tileY);
+        if (path.length > 0) {
+          walkQueue = path;
+        }
+      });
+
+      document.querySelectorAll(".dpad-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (isModalOpen()) return;
+          walkQueue = [];
+          const dir = btn.getAttribute("data-dir");
+          if (dir === "up") tryMove(0, -1);
+          else if (dir === "down") tryMove(0, 1);
+          else if (dir === "left") tryMove(-1, 0);
+          else if (dir === "right") tryMove(1, 0);
+        });
+      });
+
+      choiceButtons.forEach((btn) => {
+        btn.addEventListener("click", () => handleWordChoice(btn));
+      });
+
+      closeTaskModalBtn.addEventListener("click", () => closeTaskModal(true));
+      continueForestBtn.addEventListener("click", () => closeTaskModal(false));
+      restartNowBtn.addEventListener("click", () => startNewRun(true));
+
+      stayOnClearingBtn.addEventListener("click", () => {
+        victoryModalBackdrop.classList.add("hidden");
+      });
+
+      playAgainBtn.addEventListener("click", () => startNewRun(false));
+      resetBtn.addEventListener("click", () => {
+        resetConfirmBackdrop.classList.remove("hidden");
+      });
+      cancelResetBtn.addEventListener("click", () => {
+        resetConfirmBackdrop.classList.add("hidden");
+      });
+      confirmResetBtn.addEventListener("click", () => startNewRun(false));
+
+      window.addEventListener("resize", resizeCanvas);
+
+      // Start initialisieren
+      snapCameraToPlayer();
+      updateHud();
+      resizeCanvas();
+      window.requestAnimationFrame(gameLoop);
+    })();
+  </script>
+</body>
+</html>
